@@ -1,9 +1,4 @@
-// GARUDA KICKOFF — 06-ai.js
-// Role-based team AI: formation anchors that shift with the ball, support
-// runs, nearest-man pressing, CPU dribbling/passing/shooting decisions,
-// through-ball lane checks and goalkeeper positioning with delayed dives.
-// The AI only sets movement targets and requests actions through hooks;
-// 08-match.js executes them so rules stay in one place.
+// GARUDA KICKOFF — 06-ai.js: role-based team AI (anchors, pressing, CPU decisions, GK).
 
 import { PITCH, MATCH, clamp, dist2 } from './01-config.js';
 import { ball, ballSpeed } from './05-ball.js';

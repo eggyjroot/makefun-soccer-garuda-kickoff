@@ -1,9 +1,4 @@
-// GARUDA KICKOFF — 08-match.js
-// Match engine: clock and halves, kickoff/goal/out restarts, passing and
-// shooting execution, tackles, fouls with cards and free kicks (with a
-// three-man wall), offside on through balls, the Momentum Wave signature,
-// crowd meter, full-time statistics, the Nusantara Cup bracket, the
-// dual-role Penalty Duel, and slow-motion goal replays from a ring buffer.
+// GARUDA KICKOFF — 08-match.js: match engine, cards, Momentum Wave, cup, Penalty Duel, replays.
 
 import { PITCH, MATCH, DIFFICULTY, CUP_CLUBS, clamp, dist2 } from './01-config.js';
 import { ball, placeBall, kickBall, stepBall, ballSpeed, BALL_R } from './05-ball.js';
@@ -28,6 +23,10 @@ export const G = {
   stateT: 0,
   kickoffTeam: 'garuda',
   lastScorer: null,
+  diffIdx: 0,              // quick-match AI difficulty: 0 Amateur, 1 Pro, 2 Legend
+  celebStyle: 0,           // 0 knee slide, 1 arms wide, 2 jump spin (keys 1/2/3)
+  lastCard: null,          // { player, color } shown by render while cardT > 0
+  cardT: 0,
   difficulty: DIFFICULTY[0],
   cupStage: 0,
   cup: null,               // { results: [], champion: null }
@@ -46,11 +45,29 @@ function freshStats() {
     shots: { garuda: 0, rival: 0 }, onTarget: { garuda: 0, rival: 0 },
     passes: { garuda: 0, rival: 0 }, tackles: { garuda: 0, rival: 0 },
     saves: { garuda: 0, rival: 0 }, possession: { garuda: 0, rival: 0 },
+    xg: { garuda: 0, rival: 0 },
     scorers: [],
   };
 }
 
 export function say(text) { G.commentary = text; }
+
+// Player rating (default 6.5, clamped 4..10) and broadcast line rotation.
+function rate(p, d) { if (p) p.rating = clamp((p.rating ?? 6.5) + d, 4, 10); }
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const SHOT_LINES = [
+  (n) => `${n} lets fly!`,
+  (n) => `${n} pulls the trigger!`,
+  (n) => `Struck by ${n} — the crowd rises!`,
+  (n) => `${n} goes for goal!`,
+];
+const POST_LINES = ['Off the post! So close!', 'Rattles the woodwork!', 'Off the upright — inches away!'];
+const SAVE_LINES = [
+  (n) => `What a save by ${n}!`,
+  (n) => `${n} gets down brilliantly!`,
+  (n) => `Denied by ${n} — superb reflexes!`,
+  (n) => `${n} palms it away!`,
+];
 export function showBanner(main, sub = '', seconds = 2.2) {
   G.banner = main; G.bannerSub = sub; G.bannerT = seconds;
 }
@@ -115,6 +132,7 @@ export const hooks = {
     G.passTarget = mate;
     p.kickT = 0.32;
     G.stats.passes[p.team]++;
+    rate(p, through ? 0.05 : 0.02);
     addMomentum(p.team, through ? 0.05 : 0.02);
     kickSound(0.3);
     if (through) say(`Through ball splits the defence — ${mate.name} is away!`);
@@ -137,11 +155,20 @@ export const hooks = {
     G.passTarget = null;
     p.kickT = 0.32;
     G.stats.shots[p.team]++;
-    if (Math.abs(aimZ) < PITCH.goalWidth / 2) G.stats.onTarget[p.team]++;
+    const onTarget = Math.abs(aimZ) < PITCH.goalWidth / 2;
+    if (onTarget) G.stats.onTarget[p.team]++;
+    // Expected goals: logistic model on distance + goal-mouth angle + aim.
+    const hw = PITCH.goalWidth / 2;
+    const shotDist = Math.hypot(gx - ball.x, ball.z);
+    const ang = Math.abs(Math.atan2(hw - ball.z, gx - ball.x) - Math.atan2(-hw - ball.z, gx - ball.x));
+    const logit = 1.9 - 0.16 * shotDist + 2.2 * ang + (onTarget ? 0.5 : -0.6);
+    const xg = clamp(1 / (1 + Math.exp(-logit)), 0.01, 0.95);
+    G.stats.xg[p.team] += xg;
+    rate(p, xg * 0.4 + (onTarget ? 0.08 : 0));
     addMomentum(p.team, 0.08);
     kickSound(0.4 + power * 0.6);
     if (golden) { say('MOMENTUM WAVE! A golden strike from ' + p.name + '!'); G.momentum = p.team === 'garuda' ? 0.3 : -0.3; }
-    else say(`${p.name} lets fly!`);
+    else say(pick(SHOT_LINES)(p.name));
   },
 
   onLob(p) {
@@ -177,6 +204,7 @@ export const hooks = {
       ball.lastTouch = p;
       carrier.stunT = 0.5;
       G.stats.tackles[p.team]++;
+      rate(p, 0.15);
       addMomentum(p.team, 0.06);
       say(`${p.name} wins it cleanly!`);
       if (p.team === 'garuda') switchTo(p);
@@ -184,10 +212,14 @@ export const hooks = {
       // Late slide: foul. In the box it is a penalty.
       carrier.stunT = 0.8;
       p.yellow++;
+      rate(p, -0.3);
+      G.lastCard = { player: p, color: p.yellow >= 2 ? 'red' : 'yellow' };
+      G.cardT = 2.6;
       const inBox = Math.abs(carrier.x) > PITCH.length / 2 - PITCH.boxDepth && Math.abs(carrier.z) < PITCH.boxWidth / 2;
       whistle(1);
       if (p.yellow >= 2) {
         p.sentOff = true;
+        rate(p, -0.8);
         showBanner('RED CARD', `${p.name} is sent off!`, 2.2);
         say(`Second yellow — ${p.name} walks!`);
       } else {
@@ -219,6 +251,7 @@ export const hooks = {
 
 // ---- Restarts -------------------------------------------------------------
 function kickoff(team) {
+  for (const p of G.players) p.mood = null;
   resetPositions(G.players, team);
   placeBall(0, 0);
   const fw = G.players.find((p) => p.team === team && p.role === 'FW');
@@ -470,6 +503,13 @@ function onGoal(scoringTeam) {
   G.score[scoringTeam]++;
   const scorer = ball.lastTouch && ball.lastTouch.team === scoringTeam ? ball.lastTouch : null;
   G.lastScorer = scorer;
+  if (scorer) {
+    rate(scorer, 0.8);
+    scorer.mood = 'cel';
+    scorer.celebStyle = G.celebStyle || 0;
+  }
+  const beatenGk = G.players.find((p) => p.team !== scoringTeam && p.role === 'GK');
+  if (beatenGk) beatenGk.mood = 'sad';
   G.stats.scorers.push({ team: scoringTeam, name: scorer ? scorer.name : 'Own goal', minute: Math.floor(G.clock / 60) + 1 });
   addMomentum(scoringTeam, 0.35);
   G.crowd = 1;
@@ -480,7 +520,7 @@ function onGoal(scoringTeam) {
   say(`GOAL! ${scorer ? scorer.name : 'It is in'}! The crowd explodes!`);
   if (G.onEvent) G.onEvent('confetti');
   G.state = 'goal';
-  G.stateT = 2.4;
+  G.stateT = 3.0; // room for the celebration (keys 1/2/3 switch style)
   G.replay.t = 0;
 }
 
@@ -514,10 +554,35 @@ function endMatch() {
 }
 
 // ---- Cup -------------------------------------------------------------------
+const CUP_SAVE_KEY = 'gk-cup-save';
+function saveCup() {
+  try { localStorage.setItem(CUP_SAVE_KEY, JSON.stringify({ cupStage: G.cupStage, results: G.cup ? G.cup.results : [] })); } catch { /* storage unavailable */ }
+}
+function clearCupSave() {
+  try { localStorage.removeItem(CUP_SAVE_KEY); } catch { /* storage unavailable */ }
+}
+export function hasCupSave() {
+  try {
+    const s = JSON.parse(localStorage.getItem(CUP_SAVE_KEY));
+    return !!(s && Array.isArray(s.results) && s.cupStage >= 0 && s.cupStage <= 2);
+  } catch { return false; }
+}
+export function loadCupSave() {
+  try {
+    const s = JSON.parse(localStorage.getItem(CUP_SAVE_KEY));
+    if (!s || !Array.isArray(s.results) || s.cupStage < 0 || s.cupStage > 2) return false;
+    G.cupStage = s.cupStage;
+    G.cup = { results: s.results, champion: null };
+    startMatch('cup');
+    return true;
+  } catch { return false; }
+}
+
 export function startCup() {
   G.mode = 'cup';
   G.cupStage = 0;
   G.cup = { results: [], champion: null };
+  saveCup(); // fresh run overwrites any previous save
   startMatch('cup');
 }
 
@@ -529,6 +594,7 @@ function advanceCup(won) {
     G.cup.champion = opp ? opp.name : 'Rival';
     showBanner('CUP RUN OVER', `${opp ? opp.name : 'Rival'} advances`, 3.5);
     G.state = 'fulltime';
+    clearCupSave();
     return;
   }
   if (G.cupStage >= 2) {
@@ -537,9 +603,11 @@ function advanceCup(won) {
     goalRoar(); exciteCrowd(1.4);
     if (G.onEvent) G.onEvent('confetti');
     G.state = 'fulltime';
+    clearCupSave();
     return;
   }
   G.cupStage++;
+  saveCup();
   startMatch('cup');
 }
 
@@ -551,8 +619,9 @@ export function startMatch(mode = 'quick') {
   G.half = 1;
   G.momentum = 0;
   G.crowd = 0.3;
-  G.difficulty = DIFFICULTY[mode === 'cup' ? G.cupStage : 0];
-  for (const p of G.players) { p.stamina = 1; p.yellow = 0; p.sentOff = false; }
+  G.difficulty = DIFFICULTY[mode === 'cup' ? G.cupStage : (G.diffIdx || 0)];
+  G.lastCard = null; G.cardT = 0;
+  for (const p of G.players) { p.stamina = 1; p.yellow = 0; p.sentOff = false; p.rating = 6.5; p.mood = null; }
   G.replay.frames = [];
   kickoff('garuda');
   const oppName = mode === 'cup' ? CUP_CLUBS[G.cupStage + 1].name : 'Rival';
@@ -576,9 +645,10 @@ function checkPickups() {
       kickBall(dir * (4 + Math.random() * 3), 2.2, (Math.random() - 0.5) * 7, 0);
       ball.lastTouch = p;
       G.stats.saves[p.team]++;
+      rate(p, 0.25);
       addMomentum(p.team, 0.1);
       saveSound();
-      say(`What a save by ${p.name}!`);
+      say(pick(SAVE_LINES)(p.name));
       exciteCrowd(0.5);
       return;
     }
@@ -619,6 +689,7 @@ function playReplay(dt) {
 // ---- Main tick ---------------------------------------------------------------
 export function tickMatch(dt) {
   if (G.bannerT > 0) G.bannerT -= dt;
+  if (G.cardT > 0) G.cardT -= dt;
   setCrowdLevel(G.crowd);
   G.crowd = clamp(G.crowd - dt * 0.03, 0.15, 1);
   G.momentum *= Math.exp(-0.05 * dt);
@@ -631,8 +702,7 @@ export function tickMatch(dt) {
     if (G.stateT <= 0) kickoff('rival');
   } else if (G.state === 'goal') {
     G.stateT -= dt;
-    // Scorer celebration hop.
-    if (G.lastScorer) G.lastScorer.model.hips.position.y = 1.02 + Math.abs(Math.sin(G.stateT * 7)) * 0.35;
+    // Celebration animation is driven by scorer.mood in the players sync.
     if (G.stateT <= 0) { G.state = 'replay'; G.stateT = 3.2; G.replay.t = 0; showBanner('REPLAY 0.25×', 'Watch the finish again', 3); }
   } else if (G.state === 'replay') {
     G.stateT -= dt;
@@ -651,8 +721,8 @@ export function tickMatch(dt) {
     const ev = stepBall(dt);
     if (ev === 'goal-left') onGoal('rival');
     else if (ev === 'goal-right') onGoal('garuda');
-    else if (ev === 'post') { say('Off the post! So close!'); exciteCrowd(0.6); }
-    else if (ev === 'bar') { say('Off the bar!'); exciteCrowd(0.6); }
+    else if (ev === 'post') { say(pick(POST_LINES)); exciteCrowd(0.6); }
+    else if (ev === 'bar') { say('Off the bar! The frame is still shaking!'); exciteCrowd(0.6); }
     else if (ev === 'out-side') {
       const team = ball.lastTouch && ball.lastTouch.team === 'garuda' ? 'rival' : 'garuda';
       restartThrowIn(team, ball.x, ball.z);

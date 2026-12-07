@@ -63,6 +63,13 @@ function onKeyDown(e) {
   keys[k] = true;
   initAudio();
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+  // Celebration picker during the goal state: 1 knee slide, 2 arms wide, 3 jump spin.
+  if (G.state === 'goal' && ['1', '2', '3'].includes(k)) {
+    G.celebStyle = Number(k) - 1;
+    if (G.lastScorer) G.lastScorer.celebStyle = G.celebStyle;
+    say(['The knee slide!', 'Arms spread wide to the crowd!', 'A spinning jump celebration!'][G.celebStyle]);
+    return;
+  }
   const p = activePlayer();
   if (!p || G.shotMode) return;
   if (G.state === 'play' || G.state === 'freekick') {

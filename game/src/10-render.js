@@ -1,15 +1,10 @@
-// GARUDA KICKOFF — 10-render.js
-// Renderer and presentation: Three.js scene with ACES tone mapping and soft
-// shadows, broadcast/penalty/replay cameras, confetti bursts, the duel
-// reticle, offside line and pass-lane indicators, menu wiring, the fixed-
-// step main loop, and the ?test=1 automated playthrough used for QC.
 
 import * as THREE from 'three';
 import { PITCH, MATCH, clamp, makeRng } from './01-config.js';
-import { buildWorld, updateCrowd, updateRain, setWeather } from './03-world.js';
-import { createTeams, syncPlayerMesh } from './04-players.js';
-import { buildBall, ball, syncBallMesh } from './05-ball.js';
-import { G, tickMatch, startMatch, startCup, startDuel, hooks, say } from './08-match.js';
+import { buildWorld, updateCrowd, updateRain, setWeather, burstGrass, updateGrass, updateWorldFx, buildTrophy } from './03-world.js';
+import { createTeams, syncPlayerMesh, buildReferee, syncReferee } from './04-players.js';
+import { buildBall, ball, syncBallMesh, ballSpeed } from './05-ball.js';
+import { G, tickMatch, startMatch, startCup, startDuel, hooks, say, loadCupSave, hasCupSave } from './08-match.js';
 import { bindInput, updateControl } from './07-input.js';
 import { bindHud, updateHud } from './09-hud.js';
 import { stageShot } from './11-shots.js';
@@ -19,14 +14,19 @@ const params = new URLSearchParams(location.search);
 const shotName = params.get('shot');
 const seed = Number(params.get('seed') || 1);
 const testMode = params.get('test') === '1';
+const stripMode = params.get('strip') === '1';
 
 let renderer, scene, camera;
 let confetti = null, confettiData = [], confettiT = 99;
 let reticle = null, offsideLine = null, passLane = null;
+let referee = null, trophy = null;
+let refState = { x: 0, z: 8, dirX: 1, dirZ: 0, speed: 0 };
+let shake = 0, prevBallOwner = null, fovCur = 50;
 let camPos = new THREE.Vector3(0, 30, 46);
 let camLook = new THREE.Vector3(0, 0, 0);
 let lastTime = 0;
 let framesRendered = 0;
+let stripFrame = 0;
 
 function buildConfetti() {
   const COUNT = 320;
@@ -77,14 +77,12 @@ function updateConfetti(dt, frozen = false) {
 }
 
 function buildIndicators() {
-  // Duel reticle: pulsing ring on the goal plane.
   reticle = new THREE.Mesh(
     new THREE.RingGeometry(0.42, 0.58, 28),
     new THREE.MeshBasicMaterial({ color: 0xffc93e, transparent: true, opacity: 0.95, side: THREE.DoubleSide }),
   );
   reticle.visible = false;
   scene.add(reticle);
-  // Offside line across the pitch at the last defender.
   offsideLine = new THREE.Mesh(
     new THREE.PlaneGeometry(0.18, PITCH.width),
     new THREE.MeshBasicMaterial({ color: 0xffc93e, transparent: true, opacity: 0.5 }),
@@ -93,7 +91,6 @@ function buildIndicators() {
   offsideLine.position.y = 0.04;
   offsideLine.visible = false;
   scene.add(offsideLine);
-  // Pass-lane arrow from the carrier to the best target.
   const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
   passLane = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x7fe3ee, transparent: true, opacity: 0.85 }));
   passLane.visible = false;
@@ -105,7 +102,6 @@ function updateIndicators(t) {
   for (const p of G.players) {
     if (closeCam) { p.model.tag.visible = false; p.model.stamina.visible = false; }
   }
-  // Reticle in duel / free-kick aiming.
   const aiming = G.state === 'duel' || G.state === 'freekick';
   reticle.visible = !!aiming;
   if (aiming) {
@@ -117,7 +113,6 @@ function updateIndicators(t) {
     const s = 1 + Math.sin(t * 5) * 0.12;
     reticle.scale.set(s, s, 1);
   }
-  // Offside line + pass lane while Garuda attacks.
   const garudaBall = ball.owner && ball.owner.team === 'garuda';
   offsideLine.visible = !!garudaBall && G.state === 'play';
   passLane.visible = !!garudaBall && G.state === 'play';
@@ -137,6 +132,13 @@ function updateIndicators(t) {
 }
 
 function cameraTarget() {
+  if (stripMode) {
+    const fw = G.players.find((p) => p.id === 'garuda-6');
+    return {
+      pos: new THREE.Vector3(fw.x - 6.5, 2.6, fw.z + 6.8),
+      look: new THREE.Vector3(fw.x + 2.5, 1.0, fw.z),
+    };
+  }
   const mode = G.shotMode ? G.cameraMode : (
     G.state === 'duel' ? 'penalty' :
     G.state === 'duel-keep' ? 'keep' :
@@ -144,33 +146,95 @@ function cameraTarget() {
     G.state === 'menu' ? 'wide' : 'broadcast');
   switch (mode) {
     case 'wide':
-      return { pos: new THREE.Vector3(0, 24, 33), look: new THREE.Vector3(0, 0, 2.5) };
+      return { pos: new THREE.Vector3(-6, 21, 31), look: new THREE.Vector3(2, 0, 2) };
     case 'attack':
-      return { pos: new THREE.Vector3(ball.x - 13, 9.5, 17.5), look: new THREE.Vector3(ball.x + 7, 1, ball.z * 0.6) };
+      return { pos: new THREE.Vector3(ball.x - 11.5, 7.2, 15.5), look: new THREE.Vector3(ball.x + 8, 1.1, ball.z * 0.55) };
     case 'penalty':
-      return { pos: new THREE.Vector3(ball.x - 8.6, 4.8, ball.z + 3.4), look: new THREE.Vector3(PITCH.length / 2, 1.1, 0) };
+      return { pos: new THREE.Vector3(ball.x - 11.8, 5.1, ball.z + 3.8), look: new THREE.Vector3(PITCH.length / 2, 0.8, 0) };
     case 'keep':
-      return { pos: new THREE.Vector3(-PITCH.length / 2 - 3.2, 3.4, 0), look: new THREE.Vector3(ball.x, 1, ball.z) };
-    case 'replay':
-      return { pos: new THREE.Vector3(ball.x - 4, 4.2, 19), look: new THREE.Vector3(ball.x, 1, ball.z) };
+      return { pos: new THREE.Vector3(-PITCH.length / 2 - 3.2, 3.2, 0), look: new THREE.Vector3(ball.x, 1, ball.z) };
+    case 'replay': {
+      const ang = Math.floor(Math.max(0, 3.2 - G.stateT) / 1.1) % 3;
+      if (ang === 1) return { pos: new THREE.Vector3(ball.x - 5, 2.6, ball.z + 8), look: new THREE.Vector3(ball.x + 3, 1, ball.z) };
+      if (ang === 2) return { pos: new THREE.Vector3(refState.x - 1.5, 2.1, refState.z + 1.5), look: new THREE.Vector3(ball.x, 1, ball.z) };
+      return { pos: new THREE.Vector3(ball.x - 9, 8, 20), look: new THREE.Vector3(ball.x + 4, 1, ball.z) };
+    }
     case 'cup':
-      return { pos: new THREE.Vector3(16, 14, 30), look: new THREE.Vector3(26, 0.5, 0) };
+      return { pos: new THREE.Vector3(15, 9.5, 24), look: new THREE.Vector3(27, 1.2, 1) };
     default: {
-      const fx = clamp(ball.x * 0.55, -20, 20);
-      return { pos: new THREE.Vector3(fx, 19, 27), look: new THREE.Vector3(ball.x * 0.75, 0, ball.z * 0.35) };
+      const dir = ball.owner ? (ball.owner.team === 'garuda' ? 1 : -1) : Math.sign(ball.vx || 1);
+      const lead = clamp(Math.abs(ball.vx) * 0.22, 0, 4.5) * dir + dir * 2.2;
+      const fx = clamp(ball.x * 0.58, -21, 21);
+      return {
+        pos: new THREE.Vector3(fx, 15.5, 24.5),
+        look: new THREE.Vector3(ball.x * 0.78 + lead, 0.4, ball.z * 0.4),
+      };
     }
   }
 }
 
 function updateCamera(dt) {
   const { pos, look } = cameraTarget();
-  const wantFov = (G.shotMode === 'kickoff' || G.state === 'menu') ? 56 : 50;
-  if (Math.abs(camera.fov - wantFov) > 0.1) { camera.fov = wantFov; camera.updateProjectionMatrix(); }
-  const k = G.shotMode ? 1 : Math.min(1, dt * 3.2);
+  const charging = G.charge && G.charge.active;
+  const wantFov = (G.shotMode === 'kickoff' || G.state === 'menu') ? 54
+    : charging || ballSpeed() > 15 ? 43 : stripMode ? 46 : 49;
+  fovCur += (wantFov - fovCur) * Math.min(1, dt * 3.5);
+  if (Math.abs(camera.fov - fovCur) > 0.05) { camera.fov = fovCur; camera.updateProjectionMatrix(); }
+  const k = G.shotMode ? 1 : Math.min(1, dt * 3.4);
   camPos.lerp(pos, k);
   camLook.lerp(look, k);
   camera.position.copy(camPos);
+  if (G.state === 'goal') shake = Math.min(0.22, shake + dt * 0.5);
+  shake = Math.max(0, shake - dt * 0.35);
+  if (shake > 0.005) {
+    const t = performance.now() / 1000;
+    camera.position.x += Math.sin(t * 31) * shake * 0.14;
+    camera.position.y += Math.sin(t * 37 + 1) * shake * 0.1;
+  }
   camera.lookAt(camLook);
+}
+
+function updateReferee(dt) {
+  if (!referee) return;
+  const cardOn = G.cardT > 0 && G.lastCard;
+  let tx, tz;
+  if (cardOn && G.lastCard.player) {
+    tx = G.lastCard.player.x - 1.6; tz = G.lastCard.player.z + 1.8;
+  } else if (G.shotMode === 'cup') {
+    tx = 23.5; tz = 6.5;
+  } else if (G.shotMode === 'kickoff') {
+    tx = -3.4; tz = 3.2;
+  } else {
+    tx = clamp(ball.x * 0.45, -24, 24);
+    tz = (ball.z >= 0 ? -1 : 1) * 7.5;
+  }
+  const dx = tx - refState.x, dz = tz - refState.z;
+  const d = Math.hypot(dx, dz);
+  const sp = G.shotMode ? 0 : clamp(d * 1.4, 0, 5.2);
+  if (d > 0.1 && !G.shotMode) {
+    refState.x += (dx / d) * sp * dt;
+    refState.z += (dz / d) * sp * dt;
+    refState.dirX = dx / d; refState.dirZ = dz / d;
+  } else if (G.shotMode) {
+    refState.x = tx; refState.z = tz;
+    refState.dirX = ball.x - tx; refState.dirZ = ball.z - tz;
+    const l = Math.hypot(refState.dirX, refState.dirZ) || 1;
+    refState.dirX /= l; refState.dirZ /= l;
+  }
+  refState.speed = sp;
+  syncReferee(referee, refState.x, refState.z, refState.dirX, refState.dirZ, sp, dt,
+    cardOn ? G.lastCard.color : null);
+}
+
+function grassTriggers() {
+  for (const p of G.players) {
+    if (p.slideT > 0 && !p._slid) { burstGrass(p.x, p.z, 1.3); p._slid = true; }
+    if (p.slideT <= 0) p._slid = false;
+  }
+  if (prevBallOwner && !ball.owner && ballSpeed() > 9) {
+    burstGrass(ball.x, ball.z, 0.85);
+  }
+  prevBallOwner = ball.owner;
 }
 
 function wireMenu() {
@@ -195,14 +259,20 @@ function wireMenu() {
   document.querySelectorAll('[data-weather]').forEach((b) => {
     b.addEventListener('click', () => {
       G.weather = b.dataset.weather;
+      window.__GK_WEATHER = G.weather;
       setWeather(scene, G.weather);
       document.querySelectorAll('[data-weather]').forEach((x) => x.classList.toggle('sel', x === b));
     });
   });
+  document.querySelectorAll('[data-diff]').forEach((b) => {
+    b.addEventListener('click', () => {
+      G.diffIdx = Number(b.dataset.diff);
+      document.querySelectorAll('[data-diff]').forEach((x) => x.classList.toggle('sel', x === b));
+    });
+  });
+  on('menu-continue', () => { if (hasCupSave()) loadCupSave(); });
 }
 
-// Automated playthrough for QC (?test=1): an AI-driven Garuda plays a short
-// match to full time, then a duel shot is taken and resolved.
 function runTest() {
   const log = [];
   const errors = [];
@@ -271,34 +341,44 @@ function runTest() {
 function init() {
   const canvas = document.getElementById('game');
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(testMode ? 0.6 : Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(testMode ? 0.6 : shotName || stripMode ? 1.75 : Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = !testMode;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  window.__GK_WEATHER = G.weather;
 
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 400);
+  camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 500);
 
-  const hemi = new THREE.HemisphereLight(0xbdd8ff, 0x2c5c33, 0.85);
+  const hemi = new THREE.HemisphereLight(0xa8c4e8, 0x1e4028, 0.55);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffe9c4, 1.9);
-  sun.position.set(-30, 42, 26);
+  const sun = new THREE.DirectionalLight(0xffc98a, 2.3);
+  sun.position.set(-52, 19, 34);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -55; sun.shadow.camera.right = 55;
-  sun.shadow.camera.top = 40; sun.shadow.camera.bottom = -40;
-  sun.shadow.camera.far = 140;
+  sun.shadow.camera.left = -60; sun.shadow.camera.right = 60;
+  sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
+  sun.shadow.camera.far = 180;
   sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.02;
   scene.add(sun);
-  const fill = new THREE.DirectionalLight(0x9fc4ff, 0.5);
-  fill.position.set(34, 20, -28);
+  const fill = new THREE.DirectionalLight(0x8fb4e8, 0.35);
+  fill.position.set(34, 24, -28);
   scene.add(fill);
+  for (const sx of [-1, 1]) {
+    const spot = new THREE.SpotLight(0xfff2cf, 0.55, 160, 0.62, 0.7, 0);
+    spot.position.set(sx * 46, 26, sx * -30);
+    spot.target.position.set(0, 0, 0);
+    scene.add(spot); scene.add(spot.target);
+  }
 
   buildWorld(scene, G.weather);
   G.players = createTeams(scene);
+  referee = buildReferee(scene);
+  trophy = buildTrophy(scene);
   buildBall(scene);
   buildConfetti();
   buildIndicators();
@@ -310,9 +390,24 @@ function init() {
   if (shotName) {
     stageShot(shotName, seed);
     if (shotName === 'cup') burstConfetti(makeRng(seed * 31 + 7));
-    // Settle staged animations to a readable pose.
+    if (trophy) trophy.visible = shotName === 'cup';
     for (const p of G.players) syncPlayerMesh(p, 0.016);
     syncBallMesh(0.016);
+    updateReferee(0.016);
+  } else if (stripMode) {
+    startMatch('quick');
+    G.state = 'play';
+    G.bannerT = 0;
+    const fw = G.players.find((p) => p.id === 'garuda-6');
+    fw.x = -14; fw.z = -2; fw.dirX = 1; fw.dirZ = 0.05; fw.speed = 7.6;
+    ball.owner = fw; ball.lastTouch = fw;
+    ball.x = fw.x + 0.9; ball.z = fw.z; ball.y = 0.27;
+    const gk = G.players.find((p) => p.id === 'rival-0');
+    gk.x = PITCH.length / 2 - 1.2; gk.z = 0.4; gk.dirX = -1; gk.dirZ = 0;
+    const df = G.players.find((p) => p.id === 'rival-2');
+    df.x = 6; df.z = -5; df.dirX = -1; df.dirZ = 0.2; df.speed = 5;
+    say('Fluidity strip — sprint, plant, strike.');
+    window.__GK_FRAME = 0;
   } else if (testMode) {
     runTest();
   } else {
@@ -336,13 +431,43 @@ function loop(now) {
   const dtRaw = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
   lastTime = now;
   const t = now / 1000;
-  if (G.shotMode) {
-    // Frozen staging: sync meshes once per frame, gentle crowd, no rules.
+  if (stripMode) {
+    const dtF = 1 / 30;
+    stripFrame++;
+    window.__GK_FRAME = stripFrame;
+    const fw = G.players.find((p) => p.id === 'garuda-6');
+    if (stripFrame < 50) {
+      fw.x += 7.6 * dtF;
+      fw.speed = 7.6;
+      ball.x = fw.x + 0.9; ball.z = fw.z; ball.y = 0.27;
+      ball.owner = fw;
+    } else if (stripFrame === 50) {
+      hooks.onShoot(fw, 0.82, 0.35, 2.2);
+      burstGrass(ball.x, ball.z, 1);
+    } else {
+      fw.speed = Math.max(0, fw.speed - dtF * 4);
+      fw.kickT = Math.max(0, fw.kickT - dtF);
+      ball.x += ball.vx * dtF; ball.z += ball.vz * dtF;
+      ball.y = Math.max(0.27, ball.y + ball.vy * dtF);
+      ball.vy -= 9.8 * dtF;
+    }
+    const df = G.players.find((p) => p.id === 'rival-2');
+    df.x -= 3.4 * dtF; df.speed = 3.4;
+    for (const p of G.players) syncPlayerMesh(p, dtF);
+    syncBallMesh(dtF);
+    updateGrass(dtF);
+    updateCrowd(t, dtF);
+    updateWorldFx(t, dtF);
+    updateReferee(dtF);
+  } else if (G.shotMode) {
     for (const p of G.players) syncPlayerMesh(p, 0);
     syncBallMesh(0);
     updateCrowd(2.4, 0.016);
+    updateWorldFx(2.4, 0);
+    updateGrass(0);
     updateConfetti(0.016, true);
     updateIndicators(2.4);
+    updateReferee(0);
   } else {
     const speed = testMode ? 9 : 1;
     const dt = dtRaw * speed;
@@ -350,9 +475,14 @@ function loop(now) {
     tickMatch(dt);
     for (const p of G.players) syncPlayerMesh(p, dt);
     if (framesRendered % 3 === 0) updateCrowd(t, dt * 3);
+    updateWorldFx(t, dt);
+    grassTriggers();
+    updateGrass(dt);
     updateRain(dt);
     updateConfetti(dt);
     updateIndicators(t);
+    updateReferee(dt);
+    if (trophy) trophy.visible = !!(G.cup && G.cup.champion === 'Garuda Nusantara');
   }
   updateCamera(dtRaw);
   updateHud();

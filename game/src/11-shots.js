@@ -10,7 +10,7 @@ import { ball, placeBall, showTrajectory } from './05-ball.js';
 import { resetPositions } from './04-players.js';
 import { G, startMatch, startDuel, switchTo, say, showBanner } from './08-match.js';
 import { shotVector } from './07-input.js';
-import { exciteCrowd } from './03-world.js';
+import { exciteCrowd, burstGrass, updateGrass } from './03-world.js';
 
 function byRole(team, role, nth = 0) {
   return G.players.filter((p) => p.team === team && p.role === role)[nth];
@@ -47,7 +47,7 @@ export function stageShot(name, seed = 1) {
     resetPositions(G.players, 'garuda');
     // Garuda striker charging a golden shot at the edge of the box.
     const fw = byRole('garuda', 'FW');
-    fw.x = 19.5; fw.z = -3.2; fw.dirX = 1; fw.dirZ = 0.18; fw.stamina = 0.58; fw.speed = 4.5;
+    fw.x = 19.5; fw.z = -3.2; fw.dirX = 1; fw.dirZ = 0.18; fw.stamina = 0.58; fw.speed = 7.6; fw.kickT = 0.18;
     placeBall(20.4, -3.0);
     ball.owner = fw;
     ball.lastTouch = fw;
@@ -56,6 +56,10 @@ export function stageShot(name, seed = 1) {
     const mf = byRole('garuda', 'MF', 1); mf.x = 14; mf.z = 3.2; mf.dirX = 1; mf.dirZ = 0;
     const mf2 = byRole('garuda', 'MF', 0); mf2.x = 11; mf2.z = -9; mf2.dirX = 1; mf2.dirZ = 0.2;
     const df = byRole('rival', 'DF', 1); df.x = 22.5; df.z = -1.2; df.slideT = 0.42; df.dirX = -1; df.dirZ = 0.3;
+    // Turf flies off the sliding boot and the striker's plant foot.
+    burstGrass(df.x, df.z, 1.4);
+    burstGrass(fw.x, fw.z, 0.9);
+    for (let i = 0; i < 7; i++) updateGrass(0.05);
     const df2 = byRole('rival', 'DF', 0); df2.x = 25.5; df2.z = 4.5; df2.dirX = -1; df2.dirZ = 0;
     const df3 = byRole('rival', 'DF', 2); df3.x = 26.5; df3.z = -6; df3.dirX = -1; df3.dirZ = 0;
     const gk = byRole('rival', 'GK');
@@ -78,6 +82,7 @@ export function stageShot(name, seed = 1) {
     G.stats.tackles.garuda = 5; G.stats.tackles.rival = 4;
     G.stats.saves.garuda = 2; G.stats.saves.rival = 3;
     G.stats.possession.garuda = 38; G.stats.possession.rival = 27;
+    if (G.stats.xg) { G.stats.xg.garuda = 1.84; G.stats.xg.rival = 0.92; }
     say('Momentum Wave full — Gilang shapes a golden curler!');
     G.bannerT = 0;
     G.cameraMode = 'attack';
@@ -125,12 +130,16 @@ export function stageShot(name, seed = 1) {
     resetPositions(G.players, 'garuda');
     const fw = byRole('garuda', 'FW');
     fw.x = 27.5; fw.z = 2.5; fw.dirX = 0.4; fw.dirZ = 0.9; fw.speed = 2;
-    fw.model.hips.position.y = 1.35;
+    // Cinematic celebration: arms wide, face lit; beaten keeper downcast.
+    fw.mood = 'cel'; fw.celebStyle = 1;
     placeBall(PITCH.length / 2 + 0.9, 1.8);
     ball.y = 1.1;
     ball.lastTouch = fw;
     const gk = byRole('rival', 'GK');
     gk.x = PITCH.length / 2 - 1.2; gk.z = -1.6; gk.diveT = 0.3; gk.diveDir = -1; gk.dirX = -1; gk.dirZ = 0;
+    gk.mood = 'sad';
+    burstGrass(fw.x, fw.z, 0.7);
+    for (let i = 0; i < 5; i++) updateGrass(0.05);
     const mf = byRole('garuda', 'MF', 1); mf.x = 23; mf.z = 6; mf.dirX = 1; mf.dirZ = 0;
     const mf2 = byRole('garuda', 'MF', 2); mf2.x = 21; mf2.z = -4; mf2.dirX = 1; mf2.dirZ = 0.3;
     switchTo(fw);
@@ -145,6 +154,13 @@ export function stageShot(name, seed = 1) {
     G.stats.tackles.garuda = 8; G.stats.tackles.rival = 7;
     G.stats.saves.garuda = 3; G.stats.saves.rival = 4;
     G.stats.possession.garuda = 58; G.stats.possession.rival = 47;
+    G.stats.xg.garuda = 1.92; G.stats.xg.rival = 1.04;
+    fw.rating = 8.4; mf.rating = 7.4; mf2.rating = 7.1;
+    byRole('garuda', 'GK').rating = 7.3;
+    byRole('garuda', 'DF', 0).rating = 7.0;
+    byRole('garuda', 'DF', 1).rating = 6.8;
+    byRole('rival', 'FW').rating = 7.2;
+    gk.rating = 6.6;
     G.stats.scorers = [
       { team: 'garuda', name: 'Gilang', minute: 23 },
       { team: 'rival', name: 'Yoga', minute: 51 },

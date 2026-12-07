@@ -1,17 +1,13 @@
-// GARUDA KICKOFF — 05-ball.js
-// Ball model and physics: rolling friction, gravity arcs, Magnus curve from
-// shot spin, post/bar bounces, goal and out-of-bounds detection, plus the
-// golden Momentum trail and the predicted-trajectory dots shown while a
-// shot charges. The ball radius is exaggerated (0.32 m) for thumbnail play.
+// GARUDA KICKOFF — 05-ball.js: ball physics, Magnus curve, bounces, goal detection, trails.
 
 import * as THREE from 'three';
 import { PITCH, MATCH } from './01-config.js';
 
-export const BALL_R = 0.4;
+export const BALL_R = 0.27;
 
 export const ball = {
   x: 0, y: BALL_R, z: 0, vx: 0, vy: 0, vz: 0,
-  spin: 0, owner: null, lastTouch: null, looseT: 0,
+  spin: 0, owner: null, lastTouch: null, looseT: 0, squash: 0,
   golden: false, mesh: null, shadow: null, trail: null, trailPts: [],
   dots: null,
 };
@@ -75,7 +71,7 @@ export function buildBall(scene) {
 export function placeBall(x, z) {
   ball.x = x; ball.z = z; ball.y = BALL_R;
   ball.vx = 0; ball.vy = 0; ball.vz = 0;
-  ball.spin = 0; ball.owner = null; ball.golden = false;
+  ball.spin = 0; ball.owner = null; ball.golden = false; ball.squash = 0;
   ball.trailPts = [];
   syncBallMesh(0);
 }
@@ -146,8 +142,10 @@ export function stepBall(dt) {
   ball.z += ball.vz * dt;
   if (ball.y <= BALL_R) {
     ball.y = BALL_R;
-    if (ball.vy < -1.6) ball.vy = -ball.vy * 0.45; else ball.vy = 0;
-    const decay = Math.exp(-MATCH.ballFriction * dt);
+    // Rain (set by render via window.__GK_WEATHER): ball skids, bounce dies.
+    const rain = typeof window !== 'undefined' && window.__GK_WEATHER === 'rain';
+    if (ball.vy < -1.6) { ball.vy = -ball.vy * (rain ? 0.28 : 0.45); ball.squash = 1; } else ball.vy = 0;
+    const decay = Math.exp(-MATCH.ballFriction * (rain ? 0.78 : 1) * dt);
     ball.vx *= decay; ball.vz *= decay;
     ball.spin *= Math.exp(-0.8 * dt);
   }
@@ -161,12 +159,14 @@ export function stepBall(dt) {
         if (Math.abs(ball.z - pz) < 0.32 && ball.y < PITCH.goalHeight + 0.2) {
           ball.vx = -ball.vx * 0.55;
           ball.x = gx - s * 0.5;
+          ball.squash = 1;
           event = 'post';
         }
       }
       if (Math.abs(ball.y - PITCH.goalHeight) < 0.3 && Math.abs(ball.z) < hw) {
         ball.vy = -Math.abs(ball.vy) * 0.5;
         ball.vx = -ball.vx * 0.4;
+        ball.squash = 1;
         event = 'bar';
       }
     }
@@ -186,6 +186,10 @@ export function stepBall(dt) {
 export function syncBallMesh(dt) {
   if (!ball.mesh) return;
   ball.mesh.position.set(ball.x, ball.y, ball.z);
+  // Impact squash: flattened briefly after a hard bounce or woodwork hit.
+  ball.squash = Math.max(0, ball.squash - dt * 6);
+  const sq = ball.squash;
+  ball.mesh.scale.set(1 + 0.12 * sq, 1 - 0.25 * sq, 1 + 0.12 * sq);
   const sp = Math.hypot(ball.vx, ball.vz);
   if (sp > 0.05) {
     ball.mesh.rotateOnWorldAxis(new THREE.Vector3(ball.vz / sp, 0, -ball.vx / sp), (sp * dt) / BALL_R);
@@ -193,8 +197,13 @@ export function syncBallMesh(dt) {
   ball.shadow.position.set(ball.x, 0.02, ball.z);
   const hScale = Math.max(0.4, 1 - (ball.y - BALL_R) * 0.08);
   ball.shadow.scale.set(hScale, hScale, 1);
-  // Golden trail bookkeeping.
-  if (ball.golden && sp > 3) {
+  // Trail bookkeeping: golden momentum shots trail gold; any other ball
+  // travelling faster than 16 m/s leaves a faint white speed trail.
+  const fast = !ball.golden && sp > 16;
+  if ((ball.golden && sp > 3) || fast) {
+    ball.trail.material.color.setHex(ball.golden ? 0xffc93e : 0xffffff);
+    ball.trail.material.opacity = ball.golden ? 0.9 : 0.35;
+    ball.trail.material.size = ball.golden ? 0.42 : 0.3;
     ball.trailPts.unshift([ball.x, ball.y, ball.z]);
     if (ball.trailPts.length > 40) ball.trailPts.pop();
   } else if (ball.trailPts.length) {

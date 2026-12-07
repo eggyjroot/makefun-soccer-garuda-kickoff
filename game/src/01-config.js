@@ -1,7 +1,4 @@
-// GARUDA KICKOFF: Nusantara Cup — 01-config.js
-// Static configuration: pitch dimensions, team kits, formations, cup clubs,
-// difficulty ladder, match timing and the seeded RNG used by shot staging.
-// Everything in this module is data; no behaviour lives here.
+// GARUDA KICKOFF: Nusantara Cup — 01-config.js: pitch, kits, formations, cup clubs, difficulty.
 
 export const PITCH = {
   length: 64,          // metres, goal line to goal line (x axis)
@@ -17,13 +14,13 @@ export const PITCH = {
 export const TEAMS = {
   garuda: {
     id: 'garuda', name: 'GARUDA', short: 'GAR',
-    shirt: 0xf2b83b, trim: 0x0e8a96, shorts: 0x083b46, socks: 0x0e8a96,
-    keeper: 0xe548d8, formation: '2-3-1',
+    shirt: 0xc8102e, trim: 0xffffff, shorts: 0xf2f2f2, socks: 0xc8102e,
+    keeper: 0xd9e021, formation: '2-3-1', sponsor: 'GARUDA',
   },
   rival: {
     id: 'rival', name: 'RIVAL', short: 'RIV',
-    shirt: 0xb91c2e, trim: 0xf5f0e6, shorts: 0x2b0a0e, socks: 0xf5f0e6,
-    keeper: 0x7c3aed, formation: '3-2-1',
+    shirt: 0x1d2f6e, trim: 0x9fc4ff, shorts: 0x141c33, socks: 0x1d2f6e,
+    keeper: 0xf07d18, formation: '3-2-1', sponsor: 'NUSANTARA',
   },
 };
 
