@@ -1,12 +1,12 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// GARUDA KICKOFF: Nusantara Cup — entrypoint for make.fun best-soccer-game-20261207-1600.
+// The game lives in game/ as plain static files a desktop browser loads offline: an original
+// Three.js 3D soccer game (7v7 matches, dual-role Penalty Duel, an 8-club knockout cup,
+// Momentum Wave golden shots, slow-motion replays and full-time statistics), with every
+// stadium, player, crowd and sound generated in code and no network request at runtime.
+// This program hands the entry in: it copies game/ and screenshots/ from beside this file
+// to /output and writes /output/dossier.json, the summary the judge reads, using the
+// vendored make.fun library. The four screenshots in screenshots/ (the first by name is
+// the cover) show the attack, the kickoff, the penalty duel and the cup.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
