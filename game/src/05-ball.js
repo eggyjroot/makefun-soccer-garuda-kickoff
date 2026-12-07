@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { PITCH, MATCH } from './01-config.js';
 
-export const BALL_R = 0.27;
+export const BALL_R = 0.15;
 
 export const ball = {
   x: 0, y: BALL_R, z: 0, vx: 0, vy: 0, vz: 0,
@@ -90,7 +90,7 @@ export function hideTrajectory() { ball.dots.visible = false; }
 
 export function stepBall(dt) {
   if (ball.owner) {
-    const o = ball.owner; ball.x = o.x + o.dirX * 0.75; ball.z = o.z + o.dirZ * 0.75; ball.y = BALL_R;
+    const o = ball.owner; ball.x = o.x + o.dirX * 0.40; ball.z = o.z + o.dirZ * 0.40; ball.y = BALL_R;
     ball.vx = o.vx; ball.vz = o.vz; ball.vy = 0; syncBallMesh(dt);
     return null;
   }
@@ -133,7 +133,7 @@ export function stepBall(dt) {
 export function syncBallMesh(dt) {
   if (!ball.mesh) return;
   ball.mesh.position.set(ball.x, ball.y, ball.z); ball.squash = Math.max(0, ball.squash - dt * 6);
-  const sq = ball.squash, vs = ball.visScale || 1; ball.mesh.scale.set(vs * (1 + 0.12 * sq), vs * (1 - 0.25 * sq), vs * (1 + 0.12 * sq)); const sp = Math.hypot(ball.vx, ball.vz);
+  const sq = ball.squash; ball.mesh.scale.set(1 + 0.12 * sq, 1 - 0.25 * sq, 1 + 0.12 * sq); const sp = Math.hypot(ball.vx, ball.vz);
   if (sp > 0.05) {
     ball.mesh.rotateOnWorldAxis(new THREE.Vector3(ball.vz / sp, 0, -ball.vx / sp), (sp * dt) / BALL_R);
   }

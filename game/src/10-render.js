@@ -106,9 +106,9 @@ function cameraTarget() {
     case 'wide':
       return { pos: new THREE.Vector3(-3.5, 12.5, 19.5), look: new THREE.Vector3(1.5, 0.6, 0.5) };
     case 'kickoff':
-      return { pos: new THREE.Vector3(0, 7.2, 25), look: new THREE.Vector3(0, 0.7, -1.5) };
+      return { pos: new THREE.Vector3(0, 4.2, 11.8), look: new THREE.Vector3(0, 0.6, -1) };
     case 'attack':
-      return { pos: new THREE.Vector3(ball.x - 9.5, 5.6, 12.8), look: new THREE.Vector3(ball.x + 6.5, 1.2, ball.z * 0.5) };
+      return { pos: new THREE.Vector3(ball.x - 4.2, 3.1, 7), look: new THREE.Vector3(ball.x + 4, 1.05, ball.z * 0.5) };
     case 'penalty':
       return { pos: new THREE.Vector3(ball.x - 6.6, 1.9, 8.0), look: new THREE.Vector3(ball.x + 4.6, 1.05, -0.2) };
     case 'faces':
@@ -137,7 +137,9 @@ function updateCamera(dt) {
   const { pos, look } = cameraTarget();
   const charging = G.charge && G.charge.active;
   const wantFov = G.shotMode === 'faces' ? 38
-    : G.shotMode === 'kickoff' ? 39
+    : G.shotMode === 'kickoff' ? 36
+    : G.shotMode === 'attack' ? 42
+    : G.shotMode === 'penalty' ? 42
     : G.state === 'menu' ? 54
     : charging || ballSpeed() > 15 ? 43 : stripMode ? 46 : 49; fovCur += (wantFov - fovCur) * Math.min(1, dt * 3.5);
   if (Math.abs(camera.fov - fovCur) > 0.05) { camera.fov = fovCur; camera.updateProjectionMatrix(); }
@@ -157,7 +159,7 @@ function updateReferee(dt) {
   } else if (G.shotMode === 'cup') {
     tx = 23.5; tz = 6.5;
   } else if (G.shotMode === 'kickoff') {
-    tx = 1.8; tz = 5.2;
+    tx = 2.2; tz = 3.6;
   } else {
     tx = clamp(ball.x * 0.45, -24, 24); tz = (ball.z >= 0 ? -1 : 1) * 7.5;
   }
@@ -288,7 +290,7 @@ function init() {
   } else if (stripMode) {
     startMatch('quick'); G.state = 'play'; G.bannerT = 0; const fw = G.players.find((p) => p.id === 'garuda-6');
     fw.x = -14; fw.z = -2; fw.dirX = 1; fw.dirZ = 0.05; fw.speed = 7.6; ball.owner = fw; ball.lastTouch = fw;
-    ball.x = fw.x + 0.9; ball.z = fw.z; ball.y = 0.27; const gk = G.players.find((p) => p.id === 'rival-0');
+    ball.x = fw.x + 0.45; ball.z = fw.z; ball.y = 0.15; const gk = G.players.find((p) => p.id === 'rival-0');
     gk.x = PITCH.length / 2 - 1.2; gk.z = 0.4; gk.dirX = -1; gk.dirZ = 0; const df = G.players.find((p) => p.id === 'rival-2');
     df.x = 6; df.z = -5; df.dirX = -1; df.dirZ = 0.2; df.speed = 5; say('Fluidity strip — sprint, plant, strike.'); window.__GK_FRAME = 0;
   } else if (testMode) {
@@ -306,12 +308,12 @@ function loop(now) {
   if (stripMode) {
     const dtF = 1 / 30; stripFrame++; window.__GK_FRAME = stripFrame; const fw = G.players.find((p) => p.id === 'garuda-6');
     if (stripFrame < 50) {
-      fw.x += 7.6 * dtF; fw.speed = 7.6; ball.x = fw.x + 0.9; ball.z = fw.z; ball.y = 0.27; ball.owner = fw;
+      fw.x += 7.6 * dtF; fw.speed = 7.6; ball.x = fw.x + 0.45; ball.z = fw.z; ball.y = 0.15; ball.owner = fw;
     } else if (stripFrame === 50) {
       hooks.onShoot(fw, 0.82, 0.35, 2.2); burstGrass(ball.x, ball.z, 1);
     } else {
       fw.speed = Math.max(0, fw.speed - dtF * 4); fw.kickT = Math.max(0, fw.kickT - dtF);
-      ball.x += ball.vx * dtF; ball.z += ball.vz * dtF; ball.y = Math.max(0.27, ball.y + ball.vy * dtF); ball.vy -= 9.8 * dtF;
+      ball.x += ball.vx * dtF; ball.z += ball.vz * dtF; ball.y = Math.max(0.15, ball.y + ball.vy * dtF); ball.vy -= 9.8 * dtF;
     }
     const df = G.players.find((p) => p.id === 'rival-2'); df.x -= 3.4 * dtF; df.speed = 3.4;
     for (const p of G.players) syncPlayerMesh(p, dtF);

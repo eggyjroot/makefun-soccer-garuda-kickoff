@@ -18,15 +18,16 @@ function freeze() {
 export function stageShot(name, seed = 1) {
   const rng = makeRng(seed * 7919 + 13); G.shotMode = name;
   if (name === 'kickoff') {
-    startMatch('quick'); G.state = 'play'; resetPositions(G.players, 'garuda'); placeBall(0, 0); const fw = byRole('garuda', 'FW'); fw.focusT = 1;
-    for (const p of G.players) { p.x *= 0.6; p.z *= 0.8; }
-    fw.x = -1.2; fw.z = 0; const cmf = byRole('garuda', 'MF', 1); cmf.x = -2.4; cmf.z = 1.6;
-    const gdf0 = byRole('garuda', 'DF', 0); gdf0.x = -7.5; gdf0.z = -4.5; const gdf1 = byRole('garuda', 'DF', 1); gdf1.x = -7; gdf1.z = 4;
-    const rdf0 = byRole('rival', 'DF', 0); rdf0.x = 11.8; rdf0.z = -8.2; const rdf1 = byRole('rival', 'DF', 1); rdf1.x = 12.6; rdf1.z = 0; const rdf2 = byRole('rival', 'DF', 2); rdf2.x = 11; rdf2.z = 6.5;
-    const kmf = byRole('garuda', 'MF', 2); kmf.x = -6.5; kmf.z = 5.5; document.getElementById('stats-panel').style.display = 'none';
-    const rgk = byRole('rival', 'GK'); rgk.x = 14.5; rgk.z = -0.8; rgk.focusT = 1; rgk.dirX = -1; rgk.dirZ = 0;
-    const ggk = byRole('garuda', 'GK'); ggk.x = -14.5; ggk.z = 0.8; ggk.focusT = 1; ggk.dirX = 1; ggk.dirZ = 0;
-    ball.visScale = 1.3; ball.y = 0.35;
+    startMatch('quick'); G.state = 'play'; resetPositions(G.players, 'garuda'); placeBall(0, 2.4); const fw = byRole('garuda', 'FW'); fw.focusT = 1;
+    for (const p of G.players) { p.x *= 0.52; p.z *= 0.62; }
+    fw.x = -0.37; fw.z = 2.4; fw.dirX = 1; fw.dirZ = 0; const cmf = byRole('garuda', 'MF', 1); cmf.x = -2.4; cmf.z = 1.6;
+    const gdf0 = byRole('garuda', 'DF', 0); gdf0.x = -4.6; gdf0.z = -2.8; const gdf1 = byRole('garuda', 'DF', 1); gdf1.x = -4.3; gdf1.z = 2.6;
+    const rdf0 = byRole('rival', 'DF', 0); rdf0.x = 4.4; rdf0.z = -3; const rdf1 = byRole('rival', 'DF', 1); rdf1.x = 4.8; rdf1.z = .2; const rdf2 = byRole('rival', 'DF', 2); rdf2.x = 4.2; rdf2.z = 2.8;
+    const kmf = byRole('garuda', 'MF', 2); kmf.x = -3.4; kmf.z = 3.4; document.getElementById('stats-panel').style.display = 'none';
+    const rgk = byRole('rival', 'GK'); rgk.x = 5.6; rgk.z = -.6; rgk.focusT = 1; rgk.dirX = -1; rgk.dirZ = 0;
+    const ggk = byRole('garuda', 'GK'); ggk.x = -5.6; ggk.z = .6; ggk.focusT = 1; ggk.dirX = 1; ggk.dirZ = 0;
+    const rfw = byRole('rival', 'FW'); rfw.x = 2.6; rfw.z = -1.8;
+    for (const p of G.players) { p.x = Math.max(-5.6, Math.min(5.6, p.x)); p.z = Math.max(-4.6, Math.min(4.6, p.z)); }
     ball.owner = fw; ball.lastTouch = fw; switchTo(fw);
     byRole('rival', 'FW').model.stamina.visible = false;
     G.score = { garuda: 0, rival: 0 };
@@ -59,7 +60,7 @@ export function stageShot(name, seed = 1) {
     startMatch('quick'); startDuel(false); const d = G.duel; d.goals = 2; d.shots = 3; d.saves = 1; d.streak = 2;
     d.playerDots = [true, true, false]; d.cpuDots = [true, false]; d.cpuGoals = 1; d.cpuShots = 2; d.power = 0.68; d.charging = true;
     G.charge.curve = 0.7; d.aimX = 2.6; d.aimY = 1.9; d.message = 'Drag to aim — release to strike. Curve the drag to bend it.'; const taker = byRole('garuda', 'FW');
-    taker.x = PITCH.length / 2 - PITCH.spotDist - 2.2; taker.z = 1.5; taker.dirX = 0.94; taker.dirZ = 0.34; taker.focusT = 1; taker.headYaw = -0.85;
+    taker.x = PITCH.length / 2 - PITCH.spotDist - 2.2; taker.z = 3; taker.dirX = 0.94; taker.dirZ = 0.34; taker.focusT = 1; taker.headYaw = -0.85;
     placeBall(PITCH.length / 2 - PITCH.spotDist, 0); ball.owner = taker; ball.lastTouch = taker; switchTo(taker); const gk = byRole('rival', 'GK');
     gk.x = PITCH.length / 2 - 0.4; gk.z = -0.6; gk.dirX = -1; gk.dirZ = 0; gk.focusT = 1; gk.headYaw = 0.4;
     const speed = 14 + 0.68 * 12; const t = PITCH.spotDist / speed; showTrajectory(speed, (1.9 - 0.32) / t + 0.5 * MATCH.gravity * t, (2.6 - 0) / t, 0.9);
