@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GARUDA KICKOFF: Nusantara Cup</title>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.min.js" } }
+</script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #10182a; font-family: Arial, Helvetica, sans-serif; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .panel { background: rgba(7,18,26,0.86); border: 1px solid rgba(242,184,59,0.45); border-radius: 12px; color: #eef6f8; backdrop-filter: blur(3px); }
+  /* Scoreboard */
+  #scoreboard { position: fixed; top: 12px; left: 12px; padding: 8px 14px; display: flex; align-items: center; gap: 12px; z-index: 5; }
+  #sb-home, #sb-away { font-size: 34px; font-weight: 900; letter-spacing: 1px; }
+  #sb-home { color: #ffc93e; } #sb-away { color: #ff5a6e; }
+  #sb-clock { font-size: 30px; font-weight: 900; color: #ffc93e; background: rgba(0,0,0,0.45); padding: 2px 10px; border-radius: 8px; }
+  #sb-half { font-size: 16px; font-weight: 700; color: #cfe3ea; }
+  #mode-label { position: fixed; top: 12px; right: 12px; padding: 8px 12px; font-size: 15px; font-weight: 800; letter-spacing: 1px; color: #ffc93e; z-index: 5; }
+  #top-buttons { position: fixed; top: 56px; right: 12px; display: flex; gap: 8px; z-index: 5; }
+  .hud-btn { background: rgba(7,18,26,0.86); color: #eef6f8; border: 1px solid rgba(242,184,59,0.5); border-radius: 9px; padding: 7px 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .hud-btn:hover { background: rgba(14,138,150,0.85); }
+  /* Momentum + crowd */
+  #momentum-wrap { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); width: 380px; padding: 7px 12px 9px; z-index: 5; text-align: center; }
+  #momentum-label { font-size: 14px; font-weight: 900; letter-spacing: 1.5px; color: #ffc93e; margin-bottom: 5px; }
+  #momentum-bar { position: relative; height: 14px; background: rgba(255,255,255,0.14); border-radius: 7px; overflow: hidden; }
+  #momentum-bar::after { content: ""; position: absolute; left: 50%; top: 0; width: 2px; height: 100%; background: rgba(255,255,255,0.7); }
+  #momentum-fill { position: absolute; top: 0; height: 100%; background: #35d3e6; transition: width .2s, left .2s; }
+  #crowd-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; font-weight: 800; color: #cfe3ea; }
+  #crowd-bar { flex: 1; height: 8px; background: rgba(255,255,255,0.14); border-radius: 4px; overflow: hidden; }
+  #crowd-fill { height: 100%; width: 30%; background: linear-gradient(90deg,#37d67a,#ffc93e,#ff5a6e); transition: width .25s; }
+  /* Banner */
+  #banner { position: fixed; top: 12.5%; left: 50%; transform: translateX(-50%); text-align: center; z-index: 6; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #banner-main { font-size: 64px; font-weight: 900; letter-spacing: 3px; color: #ffc93e; text-shadow: 0 3px 0 #7a4b00, 0 6px 22px rgba(0,0,0,0.7); }
+  #banner-sub { font-size: 21px; font-weight: 700; color: #ffffff; text-shadow: 0 2px 8px rgba(0,0,0,0.8); margin-top: 2px; }
+  /* Bottom centre */
+  #bottom-centre { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); width: 730px; max-width: 94vw; z-index: 5; text-align: center; }
+  #commentary { font-size: 17px; font-weight: 700; color: #fff; background: rgba(7,18,26,0.8); border-radius: 9px; padding: 6px 12px; margin-bottom: 7px; }
+  #power-wrap { height: 20px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.35); border-radius: 10px; overflow: hidden; position: relative; opacity: 0; transition: opacity .15s; margin-bottom: 7px; }
+  #power-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#37d67a 0%,#ffc93e 55%,#ff7a3e 78%,#e5484d 100%); }
+  #curve-label { position: absolute; right: 10px; top: 1px; font-size: 14px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px #000; }
+  #power-label { position: absolute; left: 10px; top: 1px; font-size: 14px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px #000; }
+  #action-buttons { display: flex; gap: 8px; justify-content: center; margin-bottom: 7px; }
+  .act-btn { white-space: nowrap; border: none; border-radius: 10px; padding: 10px 16px; font-size: 15px; font-weight: 900; letter-spacing: .5px; cursor: pointer; color: #08131b; }
+  #btn-pass { background: #35d3e6; } #btn-through { background: #7fe3a8; } #btn-shoot { background: #ffc93e; } #btn-tackle { background: #ff5a6e; color: #fff; } #btn-switch { background: #d7e6ee; }
+  #controls-strip { font-size: 13.5px; font-weight: 700; color: #d9ecf2; background: rgba(7,18,26,0.78); border-radius: 8px; padding: 5px 10px; }
+  /* Radar + stamina */
+  #left-bottom { position: fixed; left: 12px; bottom: 12px; z-index: 5; }
+  #radar { display: block; border-radius: 10px; border: 1px solid rgba(242,184,59,0.45); }
+  #stamina-box { margin-top: 8px; padding: 7px 10px; width: 196px; }
+  #stamina-name { font-size: 14px; font-weight: 800; color: #7fe3ee; margin-bottom: 4px; }
+  #stamina-bar { height: 11px; background: rgba(255,255,255,0.15); border-radius: 6px; overflow: hidden; }
+  #stamina-fill { height: 100%; width: 100%; background: #37d67a; }
+  /* Stats */
+  #stats-panel { position: fixed; right: 12px; bottom: 12px; width: 250px; padding: 9px 12px; z-index: 5; }
+  .panel-title { font-size: 14px; font-weight: 900; letter-spacing: 1.2px; color: #ffc93e; margin-bottom: 6px; text-align: center; }
+  .stat-row { display: flex; justify-content: space-between; font-size: 14.5px; padding: 2.5px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .stat-a { color: #35d3e6; font-weight: 900; width: 52px; text-align: right; }
+  .stat-b { color: #ff5a6e; font-weight: 900; width: 52px; }
+  .stat-k { color: #d9ecf2; font-weight: 700; }
+  /* Duel panel */
+  #duel-panel { position: fixed; left: 12px; top: 108px; width: 292px; padding: 10px 12px; z-index: 5; display: none; }
+  .duel-stats { display: flex; justify-content: space-between; text-align: center; }
+  .duel-stat b { display: block; font-size: 34px; font-weight: 900; color: #ffc93e; }
+  .duel-stat span { font-size: 11.5px; font-weight: 800; letter-spacing: 1px; color: #cfe3ea; }
+  #duel-dots { font-size: 16px; font-weight: 800; color: #fff; text-align: center; margin: 7px 0 4px; }
+  #duel-msg { font-size: 13.5px; font-weight: 700; color: #d9ecf2; text-align: center; }
+  /* Cup + full time */
+  #cup-panel { position: fixed; left: 12px; top: 108px; width: 316px; padding: 10px 12px; z-index: 5; display: none; }
+  .cup-title { font-size: 19px; font-weight: 900; color: #ffc93e; text-align: center; margin-bottom: 7px; }
+  .cup-row { display: flex; justify-content: space-between; gap: 6px; font-size: 13.5px; padding: 5px 6px; border-radius: 7px; background: rgba(255,255,255,0.06); margin-bottom: 5px; }
+  .cup-current { background: rgba(242,184,59,0.25); border: 1px solid #ffc93e; }
+  .cup-stage { font-weight: 900; color: #7fe3ee; }
+  .cup-match { font-weight: 700; color: #fff; }
+  .cup-status { font-weight: 900; color: #ffc93e; }
+  .cup-champ { font-size: 15px; font-weight: 900; color: #37d67a; text-align: center; margin-top: 4px; }
+  .cup-note { font-size: 12px; color: #cfe3ea; text-align: center; margin-top: 4px; }
+  #fulltime-panel { position: fixed; right: 12px; top: 108px; width: 292px; padding: 10px 12px; z-index: 5; display: none; }
+  .ft-score { font-size: 22px; font-weight: 900; color: #fff; text-align: center; }
+  .ft-scorers { font-size: 13px; font-weight: 700; color: #ffc93e; text-align: center; margin: 4px 0 6px; }
+  .ft-note { font-size: 12.5px; color: #cfe3ea; text-align: center; margin-top: 5px; }
+  /* Joystick */
+  #joystick { position: fixed; left: 22px; bottom: 150px; width: 104px; height: 104px; border-radius: 50%; background: rgba(7,18,26,0.5); border: 2px solid rgba(255,255,255,0.35); z-index: 5; display: none; }
+  #joy-knob { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(242,184,59,0.85); }
+  @media (pointer: coarse) { #joystick { display: block; } }
+  /* Menu */
+  #menu { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(5,10,18,0.55); }
+  #menu-card { width: 560px; max-width: 94vw; padding: 26px 30px; text-align: center; }
+  #menu-title { font-size: 44px; font-weight: 900; letter-spacing: 1px; color: #ffc93e; text-shadow: 0 3px 0 #7a4b00; }
+  #menu-sub { font-size: 17px; font-weight: 800; color: #7fe3ee; letter-spacing: 2px; margin: 2px 0 14px; }
+  .menu-btn { display: block; width: 100%; margin: 8px 0; padding: 13px; font-size: 18px; font-weight: 900; border: none; border-radius: 11px; cursor: pointer; color: #08131b; }
+  #menu-quick { background: #35d3e6; } #menu-cup { background: #ffc93e; } #menu-duel { background: #ff5a6e; color: #fff; }
+  .menu-row { display: flex; gap: 8px; justify-content: center; margin: 10px 0 2px; flex-wrap: wrap; }
+  .menu-row .hud-btn.sel { background: #ffc93e; color: #08131b; }
+  .menu-label { font-size: 13px; font-weight: 900; letter-spacing: 1px; color: #cfe3ea; margin-top: 12px; }
+  #menu-controls { font-size: 13.5px; line-height: 1.55; color: #d9ecf2; margin-top: 12px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="scoreboard" class="panel">
+  <span id="sb-home">GAR 0</span><span id="sb-clock">00:00</span><span id="sb-half">1ST</span><span id="sb-away">0 RIV</span>
+</div>
+<div id="mode-label" class="panel">QUICK MATCH</div>
+<div id="top-buttons">
+  <button id="btn-menu" class="hud-btn">Menu</button>
+  <button id="btn-sound" class="hud-btn" data-muted="0">Sound ✓</button>
+</div>
+
+<div id="momentum-wrap" class="panel">
+  <div id="momentum-label">MOMENTUM WAVE</div>
+  <div id="momentum-bar"><div id="momentum-fill"></div></div>
+  <div id="crowd-row"><span>CROWD</span><div id="crowd-bar"><div id="crowd-fill"></div></div><span>🔥</span></div>
+</div>
+
+<div id="banner"><div id="banner-main"></div><div id="banner-sub"></div></div>
+
+<div id="duel-panel" class="panel">
+  <div class="panel-title">PENALTY DUEL · BEST OF 5</div>
+  <div class="duel-stats">
+    <div class="duel-stat"><b id="duel-goals">0</b><span>GOALS</span></div>
+    <div class="duel-stat"><b id="duel-shots">0</b><span>SHOTS</span></div>
+    <div class="duel-stat"><b id="duel-saves">0</b><span>SAVES</span></div>
+    <div class="duel-stat"><b id="duel-streak">0</b><span>STREAK</span></div>
+  </div>
+  <div id="duel-dots">GAR · RIV</div>
+  <div id="duel-msg">Drag to aim — release to strike. Curve the drag to bend it.</div>
+</div>
+
+<div id="cup-panel" class="panel"><div id="cup-body"></div></div>
+
+<div id="fulltime-panel" class="panel">
+  <div class="panel-title">FULL-TIME STATISTICS</div>
+  <div id="fulltime-body"></div>
+</div>
+
+<div id="left-bottom">
+  <canvas id="radar" width="196" height="128"></canvas>
+  <div id="stamina-box" class="panel">
+    <div id="stamina-name">Gilang · FW</div>
+    <div id="stamina-bar"><div id="stamina-fill"></div></div>
+  </div>
+</div>
+
+<div id="stats-panel" class="panel">
+  <div class="panel-title">MATCH STATS · GAR — RIV</div>
+  <div id="stats-body"></div>
+</div>
+
+<div id="joystick"><div id="joy-knob"></div></div>
+
+<div id="bottom-centre">
+  <div id="commentary">Welcome to Nusantara Stadium!</div>
+  <div id="power-wrap"><div id="power-fill"></div><span id="power-label">SHOT POWER</span><span id="curve-label"></span></div>
+  <div id="action-buttons">
+    <button id="btn-pass" class="act-btn">PASS · J</button>
+    <button id="btn-through" class="act-btn">THROUGH · K</button>
+    <button id="btn-shoot" class="act-btn">SHOOT · hold L</button>
+    <button id="btn-tackle" class="act-btn">TACKLE · Space</button>
+    <button id="btn-switch" class="act-btn">SWITCH · Q</button>
+  </div>
+  <div id="controls-strip">WASD move · Shift sprint · J pass · K through ball · hold L shoot (power + curve) · U lob · Space tackle · Q switch</div>
+</div>
+
+<div id="menu">
+  <div id="menu-card" class="panel">
+    <div id="menu-title">GARUDA KICKOFF</div>
+    <div id="menu-sub">NUSANTARA CUP · 7v7 3D FOOTBALL</div>
+    <button id="menu-quick" class="menu-btn">⚽ QUICK MATCH — 2 halves, full stats</button>
+    <button id="menu-cup" class="menu-btn">🏆 NUSANTARA CUP — 8 clubs, QF → SF → Final</button>
+    <button id="menu-duel" class="menu-btn">🥅 PENALTY DUEL — shoot AND keep, best of 5</button>
+    <div class="menu-label">HALF LENGTH</div>
+    <div class="menu-row">
+      <button class="hud-btn" data-half="60">60s</button>
+      <button class="hud-btn sel" data-half="90">90s</button>
+      <button class="hud-btn" data-half="120">120s</button>
+    </div>
+    <div class="menu-label">WEATHER</div>
+    <div class="menu-row">
+      <button class="hud-btn sel" data-weather="dusk">Dusk floodlights</button>
+      <button class="hud-btn" data-weather="day">Day</button>
+      <button class="hud-btn" data-weather="rain">Rain</button>
+    </div>
+    <div id="menu-controls">
+      WASD / arrows move · Shift sprint (stamina) · J pass · K through ball<br>
+      Hold L to charge a shot — trajectory dots + curve · U lob · Space slide tackle · Q switch<br>
+      Fill the Momentum Wave for a golden strike. Late slides earn cards; draws in the Cup go to a Penalty Duel.
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./src/10-render.js"></script>
+</body>
+</html>
