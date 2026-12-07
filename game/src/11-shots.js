@@ -4,7 +4,7 @@ import { ball, placeBall, showTrajectory } from './05-ball.js';
 import { resetPositions } from './04-players.js';
 import { G, startMatch, startDuel, switchTo, say, showBanner } from './08-match.js';
 import { shotVector } from './07-input.js';
-import { exciteCrowd, burstGrass, updateGrass } from './03-world.js';
+import { exciteCrowd, burstGrass, updateGrass, rippleNet } from './03-world.js';
 
 function byRole(team, role, nth = 0) {
   return G.players.filter((p) => p.team === team && p.role === role)[nth];
@@ -21,10 +21,12 @@ export function stageShot(name, seed = 1) {
     startMatch('quick'); G.state = 'play'; resetPositions(G.players, 'garuda'); placeBall(0, 0); const fw = byRole('garuda', 'FW'); fw.focusT = 1;
     for (const p of G.players) { p.x *= 0.6; p.z *= 0.8; }
     fw.x = -1.2; fw.z = 0; const cmf = byRole('garuda', 'MF', 1); cmf.x = -2.4; cmf.z = 1.6;
-    const gdf0 = byRole('garuda', 'DF', 0); gdf0.x = -10.4; gdf0.z = -5.8; const gdf1 = byRole('garuda', 'DF', 1); gdf1.x = -9.8; gdf1.z = 4.8;
-    const rdf0 = byRole('rival', 'DF', 0); rdf0.x = 11.8; rdf0.z = -8.2; const rdf1 = byRole('rival', 'DF', 1); rdf1.x = 12.6; rdf1.z = 0; const rdf2 = byRole('rival', 'DF', 2); rdf2.x = 11.8; rdf2.z = 8.2;
-    const kmf = byRole('garuda', 'MF', 2); kmf.x = -9; kmf.z = 4.5; document.getElementById('stats-panel').style.display = 'none';
-    byRole('rival', 'GK').focusT = 1; ball.owner = fw; ball.lastTouch = fw; switchTo(fw);
+    const gdf0 = byRole('garuda', 'DF', 0); gdf0.x = -7.5; gdf0.z = -4.5; const gdf1 = byRole('garuda', 'DF', 1); gdf1.x = -7; gdf1.z = 4;
+    const rdf0 = byRole('rival', 'DF', 0); rdf0.x = 11.8; rdf0.z = -8.2; const rdf1 = byRole('rival', 'DF', 1); rdf1.x = 12.6; rdf1.z = 0; const rdf2 = byRole('rival', 'DF', 2); rdf2.x = 11; rdf2.z = 6.5;
+    const kmf = byRole('garuda', 'MF', 2); kmf.x = -6.5; kmf.z = 5.5; document.getElementById('stats-panel').style.display = 'none';
+    const rgk = byRole('rival', 'GK'); rgk.x = 21; rgk.z = -1; rgk.focusT = 1; rgk.dirX = -1; rgk.dirZ = 0;
+    ball.owner = fw; ball.lastTouch = fw; switchTo(fw);
+    byRole('rival', 'FW').model.stamina.visible = false;
     G.score = { garuda: 0, rival: 0 };
     G.clock = 0; G.half = 1; G.momentum = 0.18; G.crowd = 0.45; say('Kick-off at Nusantara Stadium — Garuda vs Rival!');
     showBanner('KICK OFF', 'Garuda vs Rival · Nusantara Stadium', 9999); G.cameraMode = 'kickoff'; freeze();
@@ -68,7 +70,7 @@ export function stageShot(name, seed = 1) {
     startMatch('cup'); G.cupStage = 1;
     G.cup = { results: [{ stage: 0, opp: 'Kala Krakatau', won: true, score: '2-1' }, { stage: 1, opp: 'Borneo Hornbills', won: true, score: '2-1' }], champion: null };
     resetPositions(G.players, 'garuda'); const fw = byRole('garuda', 'FW');
-    fw.x = 27.5; fw.z = 2.5; fw.dirX = 0.4; fw.dirZ = 0.9; fw.speed = 2; fw.mood = 'cel'; fw.celebStyle = 1; fw.lookLock = 1; placeBall(PITCH.length / 2 + 0.9, 1.8); ball.y = 1.1;
+    rippleNet(1, 1.8, 1.1, 2.24); fw.x = 27.5; fw.z = 2.5; fw.dirX = 0.4; fw.dirZ = 0.9; fw.speed = 2; fw.mood = 'cel'; fw.celebStyle = 1; fw.lookLock = 1; placeBall(PITCH.length / 2 + 0.9, 1.8); ball.y = 1.1;
     ball.lastTouch = fw; const gk = byRole('rival', 'GK'); gk.x = PITCH.length / 2 - 1.2; gk.z = -1.6; gk.diveT = 0.3; gk.diveDir = -1; gk.dirX = -1; gk.dirZ = 0;
     gk.mood = 'sad'; burstGrass(fw.x, fw.z, 0.7);
     for (let i = 0; i < 5; i++) updateGrass(0.05);

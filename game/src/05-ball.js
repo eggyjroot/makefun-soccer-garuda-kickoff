@@ -117,6 +117,7 @@ export function stepBall(dt) {
         ball.vy = -Math.abs(ball.vy) * 0.5; ball.vx = -ball.vx * 0.4; ball.squash = 1; event = 'bar';
       }
     }
+    if (Math.abs(ball.x) > L + 1.5 && Math.abs(ball.z) < hw && ball.y < PITCH.goalHeight) { ball.x = s * (L + 1.5); ball.vx = -ball.vx * 0.12; ball.vz *= 0.4; ball.squash = 1; }
     if (s < 0 && ball.x < -L && Math.abs(ball.z) < hw && ball.y < PITCH.goalHeight) event = 'goal-left';
     if (s > 0 && ball.x > L && Math.abs(ball.z) < hw && ball.y < PITCH.goalHeight) event = 'goal-right';
   }

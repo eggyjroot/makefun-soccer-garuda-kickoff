@@ -4,7 +4,7 @@ import { ball, placeBall, kickBall, stepBall, ballSpeed, BALL_R } from './05-bal
 import { resetPositions, setActiveVisual } from './04-players.js';
 import { attackDir, goalX, ownGoalX, updateAI, integrate, laneBlocked } from './06-ai.js';
 import { whistle, kickSound, thudSound, goalRoar, saveSound, setCrowdLevel } from './02-audio.js';
-import { exciteCrowd } from './03-world.js';
+import { exciteCrowd, rippleNet } from './03-world.js';
 export const G = {
   state: 'menu',
   mode: 'quick',
@@ -295,7 +295,7 @@ function duelResolve(scored, byPlayerShot) {
   const d = G.duel;
   if (byPlayerShot) {
     d.playerDots.push(scored);
-    if (scored) { d.goals++; d.streak++; goalRoar(); exciteCrowd(1); d.message = 'GOAL! Buried in the corner!'; }
+    if (scored) { d.goals++; d.streak++; goalRoar(); exciteCrowd(1); rippleNet(1, ball.z, ball.y); d.message = 'GOAL! Buried in the corner!'; }
     else { d.streak = 0; d.message = 'Saved or wide — the keeper reads it!'; saveSound(); }
     setTimeout(() => {
       if (!G.duel) return;
@@ -303,7 +303,7 @@ function duelResolve(scored, byPlayerShot) {
     }, 1600);
   } else {
     d.cpuDots.push(scored); d.cpuShots++;
-    if (scored) { d.cpuGoals++; d.message = 'The rival scores. Shake it off.'; }
+    if (scored) { d.cpuGoals++; d.message = 'The rival scores. Shake it off.'; rippleNet(-1, ball.z, ball.y); }
     else { d.saves++; d.message = 'SAVED! What a stop!'; saveSound(); exciteCrowd(0.6); }
     setTimeout(() => {
       if (!G.duel) return;
@@ -335,6 +335,7 @@ function finishDuel(playerWon) {
 }
 function onGoal(scoringTeam) {
   ball.x = clamp(ball.x, -PITCH.length / 2 - 1.1, PITCH.length / 2 + 1.1); ball.vx = 0; ball.vz = 0; ball.vy = 0; G.score[scoringTeam]++;
+  rippleNet(scoringTeam === 'garuda' ? 1 : -1, ball.z, ball.y);
   const scorer = ball.lastTouch && ball.lastTouch.team === scoringTeam ? ball.lastTouch : null; G.lastScorer = scorer;
   if (scorer) {
     rate(scorer, 0.8); scorer.mood = 'cel'; scorer.celebStyle = G.celebStyle || 0;

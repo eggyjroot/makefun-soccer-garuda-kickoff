@@ -4,7 +4,8 @@ import { TEAMS, FORMATIONS, PLAYER_NAMES, PITCH, clamp } from './01-config.js';
 import { ball } from './05-ball.js';
 const SKIN_TONES = [0xe8b88a, 0xd99e66, 0xb97a45, 0x8a5a33, 0xf0c8a0, 0xa06a3c, 0x6e4423];
 const HAIR_COLORS = [0x17110c, 0x241a12, 0x0d0d0f, 0x3a2a18, 0x11100e, 0x54401f, 0x1c1410];
-const BOOT_COLORS = [0xd8e021, 0x14181d, 0xe63b2e, 0xf2f2f2, 0x2e7de6, 0xff8a1e, 0x14181d];
+const BOOT_COLORS = [0xd8e021, 0xe8edf2, 0xe63b2e, 0xf2f2f2, 0x2e7de6, 0xff8a1e, 0xd8e021];
+const BOOT_BASES = [0x14181d, 0x1a2029, 0x241418, 0x14181d, 0x121a26, 0x201612, 0x14181d];
 const FACE_ROWS = {
   garuda: [
     [0x8a5a33, 0x17110c, 6, 2, 0, '#2a1c10', 1.1, 1.0, 0], [0xd99e66, 0x0d0d0f, 0, 0, 1, '#1c1410', 0.9, 0.9, 1],
@@ -48,12 +49,14 @@ function kitTexture(teamKey, index, isKeeper) {
 }
 function nameSprite(name, teamKey) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 56; const g = c.getContext('2d');
-  g.fillStyle = 'rgba(8,12,18,0.82)'; g.beginPath(); g.roundRect(18, 6, 220, 44, 8); g.fill();
-  g.fillStyle = teamKey === 'garuda' ? '#e63946' : '#4d7dd1'; g.fillRect(18, 6, 7, 44); g.fillStyle = '#f4f7fa'; g.font = '700 25px Arial, sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name.toUpperCase(), 136, 29);
+  const accent = teamKey === 'garuda' ? '#e63946' : '#4d7dd1';
+  g.fillStyle = 'rgba(6,10,16,0.97)'; g.beginPath(); g.roundRect(18, 6, 220, 44, 9); g.fill();
+  g.strokeStyle = accent; g.lineWidth = 3; g.beginPath(); g.roundRect(19.5, 7.5, 217, 41, 8); g.stroke();
+  g.fillStyle = accent; g.fillRect(22, 10, 7, 36); g.fillStyle = '#f4f7fa'; g.font = '700 25px Arial, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name.toUpperCase(), 138, 29);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  spr.scale.set(2.15, 0.48, 1); spr.position.y = 2.8;
+  spr.scale.set(1.72, 0.38, 1); spr.position.y = 2.5;
   return spr;
 }
 function capsule(r, len, color, rough = 0.7) {
@@ -204,7 +207,7 @@ function buildFigure(opt) {
   function arm(side) {
     const pivot = new THREE.Group(); pivot.position.set(side * 0.235, 0.5, 0); torsoGroup.add(pivot);
     const sleeve = capsule(0.066, 0.13, opt.shirt, 0.65); sleeve.position.y = -0.09; pivot.add(sleeve);
-    const upper = skin(0.052, 0.17); upper.position.y = -0.24; pivot.add(upper); const elbow = new THREE.Group(); elbow.position.y = -0.34; pivot.add(elbow);
+    const up = skin(0.052, 0.17); up.position.y = -0.24; pivot.add(up); const elbow = new THREE.Group(); elbow.position.y = -0.34; pivot.add(elbow);
     const fore = skin(0.046, 0.2);
     fore.position.y = -0.13;
     elbow.add(fore); const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), skinMat); hand.position.y = -0.28; elbow.add(hand);
@@ -241,15 +244,28 @@ function buildFigure(opt) {
       new THREE.CylinderGeometry(0.06, 0.06, 0.05, 10),
       new THREE.MeshStandardMaterial({ color: opt.trim, roughness: 0.7 }),
     ); stripe.position.y = -0.06; knee.add(stripe); const boot = new THREE.Group(); boot.position.y = -0.42; knee.add(boot);
-    const bootMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.095, 0.07, 0.27),
-      new THREE.MeshStandardMaterial({ color: opt.boot, roughness: 0.45 }),
-    ); bootMesh.position.set(0, -0.02, 0.05); bootMesh.castShadow = true; boot.add(bootMesh);
-    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8),
-      bootMesh.material); toe.scale.set(0.95, 0.65, 1.1); toe.position.set(0, -0.03, 0.18); boot.add(toe);
-    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.29),
-      new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.9 }));
-    sole.position.set(0, -0.06, 0.05); boot.add(sole);
+    const bM = new THREE.MeshStandardMaterial({ color: opt.bootBase, roughness: 0.38, metalness: 0.08 });
+    const accM = new THREE.MeshStandardMaterial({ color: opt.boot, roughness: 0.35, emissive: opt.boot, emissiveIntensity: 0.12 });
+    const up = new THREE.Mesh(new THREE.CapsuleGeometry(0.047, 0.17, 4, 10), bM);
+    up.rotation.x = Math.PI / 2; up.scale.set(0.92, 1, 0.72); up.position.set(0, -0.015, 0.045); up.castShadow = true; boot.add(up);
+    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.047, 10, 8), accM);
+    toe.scale.set(0.9, 0.62, 1.05); toe.position.set(0, -0.028, 0.165); boot.add(toe);
+    const heel = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), bM);
+    heel.scale.set(0.88, 0.95, 0.7); heel.position.set(0, -0.012, -0.075); boot.add(heel);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.055, 10), bM);
+    col.position.set(0, 0.022, -0.045); boot.add(col);
+    for (const sx of [-1, 1]) {
+      const sw = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.026), accM);
+      sw.position.set(sx * 0.045, -0.018, 0.05); sw.rotation.y = sx * Math.PI / 2; sw.rotation.z = 0.18; boot.add(sw);
+    }
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.018, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0x10131a, roughness: 0.85 }));
+    sole.position.set(0, -0.055, 0.05); boot.add(sole);
+    const sM = new THREE.MeshStandardMaterial({ color: 0xd7dde6, roughness: 0.3, metalness: 0.5 });
+    for (const [sx, sz] of [[-0.032, 0.15], [0.032, 0.15], [-0.036, 0.05], [0.036, 0.05], [-0.032, -0.06], [0.032, -0.06]]) {
+      const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.009, 0.022, 6), sM);
+      stud.position.set(sx, -0.072, sz); boot.add(stud);
+    }
     return { pivot, knee, boot };
   }
   const lL = leg(-1), lR = leg(1);
@@ -273,6 +289,7 @@ export function buildPlayerModel(teamKey, index) {
     skin: fv.skin, hair: fv.hair, face: fv, faceKey: teamKey + index,
     bandColor: kit.trim,
     boot: BOOT_COLORS[index % BOOT_COLORS.length],
+    bootBase: BOOT_BASES[index % BOOT_BASES.length],
     captain: index === 4, keeper: isKeeper,
   });
   const group = fig.group;
@@ -454,7 +471,7 @@ export function buildReferee(scene) {
     shirt: 0x15181d, trim: 0xf2b83b, shorts: 0x15181d, socks: 0x15181d,
     kitTex: tex, skin: 0xb97a45, hair: 0x17110c,
     face: { style: 3, beard: 1, brow: 0, iris: '#2a1c10', nose: 1.0, mouth: 0.95 }, faceKey: 'ref',
-    boot: 0x14181d, captain: false, keeper: false,
+    boot: 0xf2b83b, bootBase: 0x14181d, captain: false, keeper: false,
   });
   fig.group.scale.setScalar(1.08);
   const card = new THREE.Mesh(
