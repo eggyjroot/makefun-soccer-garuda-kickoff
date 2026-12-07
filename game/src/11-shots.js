@@ -19,11 +19,15 @@ export function stageShot(name, seed = 1) {
   const rng = makeRng(seed * 7919 + 13); G.shotMode = name;
   if (name === 'kickoff') {
     startMatch('quick'); G.state = 'play'; resetPositions(G.players, 'garuda'); placeBall(0, 0); const fw = byRole('garuda', 'FW'); fw.focusT = 1;
+    for (const p of G.players) { p.x *= 0.6; p.z *= 0.8; }
+    fw.x = -1.2; fw.z = 0; const cmf = byRole('garuda', 'MF', 1); cmf.x = -2.4; cmf.z = 1.6;
+    const gdf0 = byRole('garuda', 'DF', 0); gdf0.x = -10.4; gdf0.z = -5.8; const gdf1 = byRole('garuda', 'DF', 1); gdf1.x = -9.8; gdf1.z = 4.8;
+    const rdf0 = byRole('rival', 'DF', 0); rdf0.x = 11.8; rdf0.z = -8.2; const rdf1 = byRole('rival', 'DF', 1); rdf1.x = 12.6; rdf1.z = 0; const rdf2 = byRole('rival', 'DF', 2); rdf2.x = 11.8; rdf2.z = 8.2;
     const kmf = byRole('garuda', 'MF', 2); kmf.x = -9; kmf.z = 4.5; document.getElementById('stats-panel').style.display = 'none';
     byRole('rival', 'GK').focusT = 1; ball.owner = fw; ball.lastTouch = fw; switchTo(fw);
     G.score = { garuda: 0, rival: 0 };
     G.clock = 0; G.half = 1; G.momentum = 0.18; G.crowd = 0.45; say('Kick-off at Nusantara Stadium — Garuda vs Rival!');
-    showBanner('KICK OFF', 'Garuda vs Rival · Nusantara Stadium', 9999); G.cameraMode = 'wide'; freeze();
+    showBanner('KICK OFF', 'Garuda vs Rival · Nusantara Stadium', 9999); G.cameraMode = 'kickoff'; freeze();
   } else if (name === 'attack') {
     startMatch('quick'); G.state = 'play'; resetPositions(G.players, 'garuda'); const fw = byRole('garuda', 'FW');
     fw.x = 19.5; fw.z = -3.2; fw.dirX = 1; fw.dirZ = 0.18; fw.stamina = 0.58; fw.speed = 7.6; fw.kickT = 0.18; fw.focusT = 1; fw.headYaw = -0.3;
