@@ -77,7 +77,7 @@ export function stageShot(name, seed = 1) {
     ball.lastTouch = fw; const gk = byRole('rival', 'GK'); gk.x = PITCH.length / 2 - 1.2; gk.z = -1.6; gk.diveT = 0.3; gk.diveDir = -1; gk.dirX = -1; gk.dirZ = 0;
     gk.mood = 'sad'; burstGrass(fw.x, fw.z, 0.7);
     for (let i = 0; i < 5; i++) updateGrass(0.05);
-    const mf = byRole('garuda', 'MF', 1); mf.x = 26.5; mf.z = 10.5; mf.dirX = -0.4; mf.dirZ = 0.85; mf.mood = 'cel'; mf.celebStyle = 2; mf.lookLock = 1;
+    const mf = byRole('garuda', 'MF', 1); mf.x = 25.8; mf.z = 8.2; mf.dirX = -0.4; mf.dirZ = 0.85; mf.mood = 'cel'; mf.celebStyle = 2; mf.lookLock = 1;
     const mf2 = byRole('garuda', 'MF', 2); mf2.x = 22.5; mf2.z = -3.5; mf2.dirX = 0.5; mf2.dirZ = 0.7; mf2.mood = 'cel'; mf2.celebStyle = 0; mf2.lookLock = 1;
     switchTo(fw);
     G.score = { garuda: 2, rival: 1 };
