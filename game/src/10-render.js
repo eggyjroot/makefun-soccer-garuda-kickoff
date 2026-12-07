@@ -106,7 +106,7 @@ function cameraTarget() {
     case 'wide':
       return { pos: new THREE.Vector3(-3.5, 12.5, 19.5), look: new THREE.Vector3(1.5, 0.6, 0.5) };
     case 'kickoff':
-      return { pos: new THREE.Vector3(-17, 6.5, 15), look: new THREE.Vector3(3, 0.5, -1.5) };
+      return { pos: new THREE.Vector3(0, 7.2, 25), look: new THREE.Vector3(0, 0.7, -1.5) };
     case 'attack':
       return { pos: new THREE.Vector3(ball.x - 9.5, 5.6, 12.8), look: new THREE.Vector3(ball.x + 6.5, 1.2, ball.z * 0.5) };
     case 'penalty':
@@ -137,7 +137,7 @@ function updateCamera(dt) {
   const { pos, look } = cameraTarget();
   const charging = G.charge && G.charge.active;
   const wantFov = G.shotMode === 'faces' ? 38
-    : G.shotMode === 'kickoff' ? 33
+    : G.shotMode === 'kickoff' ? 39
     : G.state === 'menu' ? 54
     : charging || ballSpeed() > 15 ? 43 : stripMode ? 46 : 49; fovCur += (wantFov - fovCur) * Math.min(1, dt * 3.5);
   if (Math.abs(camera.fov - fovCur) > 0.05) { camera.fov = fovCur; camera.updateProjectionMatrix(); }

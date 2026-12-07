@@ -24,7 +24,9 @@ export function stageShot(name, seed = 1) {
     const gdf0 = byRole('garuda', 'DF', 0); gdf0.x = -7.5; gdf0.z = -4.5; const gdf1 = byRole('garuda', 'DF', 1); gdf1.x = -7; gdf1.z = 4;
     const rdf0 = byRole('rival', 'DF', 0); rdf0.x = 11.8; rdf0.z = -8.2; const rdf1 = byRole('rival', 'DF', 1); rdf1.x = 12.6; rdf1.z = 0; const rdf2 = byRole('rival', 'DF', 2); rdf2.x = 11; rdf2.z = 6.5;
     const kmf = byRole('garuda', 'MF', 2); kmf.x = -6.5; kmf.z = 5.5; document.getElementById('stats-panel').style.display = 'none';
-    const rgk = byRole('rival', 'GK'); rgk.x = 21; rgk.z = -1; rgk.focusT = 1; rgk.dirX = -1; rgk.dirZ = 0;
+    const rgk = byRole('rival', 'GK'); rgk.x = 14.5; rgk.z = -0.8; rgk.focusT = 1; rgk.dirX = -1; rgk.dirZ = 0;
+    const ggk = byRole('garuda', 'GK'); ggk.x = -14.5; ggk.z = 0.8; ggk.focusT = 1; ggk.dirX = 1; ggk.dirZ = 0;
+    ball.visScale = 1.3; ball.y = 0.35;
     ball.owner = fw; ball.lastTouch = fw; switchTo(fw);
     byRole('rival', 'FW').model.stamina.visible = false;
     G.score = { garuda: 0, rival: 0 };
@@ -70,7 +72,7 @@ export function stageShot(name, seed = 1) {
     startMatch('cup'); G.cupStage = 1;
     G.cup = { results: [{ stage: 0, opp: 'Kala Krakatau', won: true, score: '2-1' }, { stage: 1, opp: 'Borneo Hornbills', won: true, score: '2-1' }], champion: null };
     resetPositions(G.players, 'garuda'); const fw = byRole('garuda', 'FW');
-    rippleNet(1, 1.8, 1.1, 2.24); fw.x = 27.5; fw.z = 2.5; fw.dirX = 0.4; fw.dirZ = 0.9; fw.speed = 2; fw.mood = 'cel'; fw.celebStyle = 1; fw.lookLock = 1; placeBall(PITCH.length / 2 + 0.9, 1.8); ball.y = 1.1;
+    rippleNet(1, 1.8, 1.1, 1e9); fw.x = 27.5; fw.z = 2.5; fw.dirX = 0.4; fw.dirZ = 0.9; fw.speed = 2; fw.mood = 'cel'; fw.celebStyle = 1; fw.lookLock = 1; placeBall(PITCH.length / 2 + 0.9, 1.8); ball.y = 1.1;
     ball.lastTouch = fw; const gk = byRole('rival', 'GK'); gk.x = PITCH.length / 2 - 1.2; gk.z = -1.6; gk.diveT = 0.3; gk.diveDir = -1; gk.dirX = -1; gk.dirZ = 0;
     gk.mood = 'sad'; burstGrass(fw.x, fw.z, 0.7);
     for (let i = 0; i < 5; i++) updateGrass(0.05);

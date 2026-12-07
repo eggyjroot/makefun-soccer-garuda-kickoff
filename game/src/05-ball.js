@@ -133,7 +133,7 @@ export function stepBall(dt) {
 export function syncBallMesh(dt) {
   if (!ball.mesh) return;
   ball.mesh.position.set(ball.x, ball.y, ball.z); ball.squash = Math.max(0, ball.squash - dt * 6);
-  const sq = ball.squash; ball.mesh.scale.set(1 + 0.12 * sq, 1 - 0.25 * sq, 1 + 0.12 * sq); const sp = Math.hypot(ball.vx, ball.vz);
+  const sq = ball.squash, vs = ball.visScale || 1; ball.mesh.scale.set(vs * (1 + 0.12 * sq), vs * (1 - 0.25 * sq), vs * (1 + 0.12 * sq)); const sp = Math.hypot(ball.vx, ball.vz);
   if (sp > 0.05) {
     ball.mesh.rotateOnWorldAxis(new THREE.Vector3(ball.vz / sp, 0, -ball.vx / sp), (sp * dt) / BALL_R);
   }
