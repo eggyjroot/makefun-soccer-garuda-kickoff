@@ -1,14 +1,13 @@
-// GARUDA KICKOFF: Nusantara Cup — 01-config.js: pitch, kits, formations, cup clubs, difficulty.
 
 export const PITCH = {
-  length: 64,          // metres, goal line to goal line (x axis)
-  width: 42,           // metres, touchline to touchline (z axis)
-  goalWidth: 7.32,     // regulation goal mouth
+  length: 64,
+  width: 42,
+  goalWidth: 7.32,
   goalHeight: 2.44,
-  boxDepth: 12,        // penalty box depth from each goal line
+  boxDepth: 12,
   boxWidth: 26,
-  spotDist: 8,         // penalty spot distance from goal line
-  circleR: 6.5,        // centre circle radius
+  spotDist: 8,
+  circleR: 6.5,
 };
 
 export const TEAMS = {
@@ -24,8 +23,6 @@ export const TEAMS = {
   },
 };
 
-// 7v7 formations: six outfield anchors (x: -1 own goal .. +1 attack, z: -1..1)
-// plus the goalkeeper. Anchors are mirrored for the team defending +x.
 export const FORMATIONS = {
   '2-3-1': [
     { role: 'GK', x: -0.97, z: 0.00 },
@@ -52,7 +49,6 @@ export const PLAYER_NAMES = {
   rival: ['Raka', 'Seno', 'Tegar', 'Umar', 'Vino', 'Wira', 'Yoga'],
 };
 
-// Nusantara Cup: eight original clubs, seeded so the player's path escalates.
 export const CUP_CLUBS = [
   { name: 'Garuda Nusantara', short: 'GAR', skill: 0.50, color: 0x0e8a96 },
   { name: 'Kala Krakatau', short: 'KRA', skill: 0.55, color: 0xe25822 },
@@ -64,7 +60,6 @@ export const CUP_CLUBS = [
   { name: 'Papua Peaks', short: 'PAP', skill: 0.92, color: 0x6d4c41 },
 ];
 
-// Difficulty knobs per cup stage (0 = quarter-final .. 2 = final).
 export const DIFFICULTY = [
   { speed: 1.00, press: 0.55, gkDelayMs: 320, gkError: 0.55, shotAcc: 0.55, label: 'QUARTER-FINAL' },
   { speed: 1.07, press: 0.72, gkDelayMs: 250, gkError: 0.42, shotAcc: 0.66, label: 'SEMI-FINAL' },
@@ -72,30 +67,28 @@ export const DIFFICULTY = [
 ];
 
 export const MATCH = {
-  halfOptions: [60, 90, 120],   // seconds per half, chosen in the menu
+  halfOptions: [60, 90, 120],
   defaultHalf: 90,
-  playerSpeed: 6.4,             // m/s jogging
-  sprintSpeed: 9.2,             // m/s sprinting (drains stamina)
+  playerSpeed: 6.4,
+  sprintSpeed: 9.2,
   cpuSpeed: 6.1,
-  ballFriction: 0.55,           // exponential decay per second on grass
+  ballFriction: 0.55,
   gravity: 9.8,
-  staminaDrain: 0.16,           // per second of sprint
+  staminaDrain: 0.16,
   staminaRegen: 0.05,
   tackleRange: 1.5,
   passSpeed: 13,
   throughSpeed: 16,
   shotMaxSpeed: 27,
-  momentumGain: 0.09,           // per attacking action
+  momentumGain: 0.09,
 };
 
 export const WEATHERS = ['dusk', 'day', 'rain'];
 
-// Deterministic RNG (mulberry32) so ?shot= staging renders identically.
 export function makeRng(seed) {
   let a = (seed >>> 0) || 1;
   return function rng() {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
